@@ -338,7 +338,9 @@
     "keyword": "prix site internet",
     "category": "Création de sites",
     "format": "decryptage",
-    "status": "todo"
+    "status": "done",
+    "publishedAt": "2026-12-02",
+    "publishedSlug": "prix-site-internet-facteurs"
   },
   {
     "slug": "fiche-google-business-optimiser",
