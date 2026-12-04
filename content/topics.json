@@ -348,7 +348,9 @@
     "keyword": "fiche Google Business Profile",
     "category": "SEO local",
     "format": "pas-a-pas",
-    "status": "todo"
+    "status": "done",
+    "publishedAt": "2026-12-04",
+    "publishedSlug": "fiche-google-business-optimiser"
   },
   {
     "slug": "chatbot-site-internet-utile",
