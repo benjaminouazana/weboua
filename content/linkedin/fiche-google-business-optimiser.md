@@ -6,7 +6,7 @@ La fiche Google Business Profile n'est pas un détail administratif. C'est souve
 
 Selon Google, trois critères déterminent votre classement local : la pertinence, la distance, et la notoriété.
 
-Les trois se travaillent directement depuis votre fiche.
+La distance, vous n'y pouvez rien. Les deux autres se travaillent directement depuis votre fiche.
 
 Dans notre dernier article, on détaille 9 étapes concrètes pour l'optimiser :
 
