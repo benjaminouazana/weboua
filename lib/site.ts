@@ -28,7 +28,7 @@ export const clients: { name: string; url: string }[] = [
   { name: 'Optim Énergie', url: 'https://optimenergie.fr' },
   { name: 'Eden Green', url: 'https://eden.green' },
   { name: 'AR Controls', url: 'https://arcontrols.fr' },
-  { name: 'Agescom', url: 'https://agescom.fr' },
+  { name: 'Agescom GTB', url: 'https://agescom-gtb.fr' },
   { name: 'We-Search', url: 'https://we-search.fr' },
   { name: 'CV We-Search', url: 'https://cv.we-search.fr' },
   { name: 'Mon Petit Parfait', url: 'https://monpetitparfait.fr' },
