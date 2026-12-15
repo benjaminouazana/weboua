@@ -1,46 +1,62 @@
 #!/usr/bin/env node
+// @ts-check
 /**
- * Agent de publication d'articles SEO — Weboua
- * --------------------------------------------
- * Lit la file d'attente de sujets (content/topics.json), prend le prochain
- * sujet "todo", demande à l'IA de rédiger un article SEO optimisé, écrit le
- * fichier .mdx dans content/blog/, puis marque le sujet comme publié.
+ * Robot d'actualité — Weboua
+ * --------------------------
+ * 1. Cherche sur le web UNE actualité récente et vérifiable, utile à un dirigeant
+ *    (Google/SEO, IA, sécurité et pannes, règles et réseaux sociaux).
+ * 2. Vérifie que ses sources existent vraiment.
+ * 3. Rédige l'article : l'agence raconte, Benjamin donne son avis et une solution.
+ * 4. Écrit content/blog/<slug>.mdx et content/linkedin/<slug>.md.
+ *
+ * Sans actualité solide ou sans source vérifiée, il ne publie RIEN ce jour-là
+ * (et prévient par e-mail). Une erreur technique fait échouer le job.
  *
  * Lancé par GitHub Actions 2x/semaine. Variables d'environnement :
  *   ANTHROPIC_API_KEY  (obligatoire) — clé API Claude
- *   ARTICLE_MODEL      (optionnel)  — id du modèle, défaut: claude-sonnet-4-6
+ *   ARTICLE_MODEL      (optionnel)  — id du modèle, défaut : claude-opus-5-5
+ *   RESEND_API_KEY     (optionnel)  — pour recevoir le post LinkedIn par e-mail
  *
- * Aucune dépendance externe : utilise fetch natif (Node 18+).
+ * La recherche web doit être activée pour l'organisation dans la console Claude.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import Anthropic from '@anthropic-ai/sdk';
+import matter from 'gray-matter';
 
 const ROOT = process.cwd();
-const TOPICS_FILE = path.join(ROOT, 'content', 'topics.json');
 const BLOG_DIR = path.join(ROOT, 'content', 'blog');
-const MODEL = process.env.ARTICLE_MODEL || 'claude-sonnet-5';
-const API_KEY = process.env.ANTHROPIC_API_KEY;
+const LINKEDIN_DIR = path.join(ROOT, 'content', 'linkedin');
+const MODEL = process.env.ARTICLE_MODEL || 'claude-opus-5-5';
+// Si le modèle décline une demande, l'API la rejoue sur son modèle de repli.
+const BETAS = ['server-side-fallback-2026-07-01'];
+const AGE_MAX_JOURS = 10;
+const RECHERCHES_MAX = 8;
 
 const INTERNAL_LINKS = {
   '/audit-seo-performance': 'audit SEO gratuit',
   '/creation-de-sites-internet': 'création de site internet',
   '/seo-referencement-naturel': 'référencement naturel',
+  '/automatisation': 'automatisation et IA',
   '/leads-b2b': 'génération de leads B2B',
   '/campagnes-email': 'campagnes email',
   '/contact': 'contact',
 };
 
-function fail(msg) {
-  console.error(`❌ ${msg}`);
-  process.exit(1);
+const CATEGORIES = ['Actu SEO', 'Actu IA', 'Actu sécurité', 'Actu réglementation', 'Actu réseaux sociaux'];
+// Une actualité réglementaire n'est publiée que si une source officielle la confirme.
+const SOURCE_OFFICIELLE = /(\.gouv\.fr|(^|\.)cnil\.fr|(^|\.)europa\.eu|(^|\.)service-public\.fr)$/i;
+
+/** Arrêt sans publication : ce n'est pas une panne, juste « pas d'article aujourd'hui ». */
+export class PasDArticle extends Error {}
+
+function todayISO(now = new Date()) {
+  return now.toISOString().slice(0, 10);
 }
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function slugify(str) {
+export function slugify(str) {
   return str
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -49,168 +65,343 @@ function slugify(str) {
     .replace(/(^-|-$)/g, '');
 }
 
-// Formats d'article : champ optionnel "format" d'un sujet de content/topics.json.
-// Sans format (ou format inconnu), l'article reste un guide classique.
-const FORMATS = {
-  checklist:
-    "une checklist actionnable. Chaque point est une vérification concrète que le lecteur peut faire seul, avec une phrase qui dit pourquoi elle compte. Termine par la liste récapitulative, à cocher.",
-  comparatif:
-    "un comparatif honnête. Présente chaque option avec ses forces et ses limites, inclus un tableau Markdown de synthèse, puis une section « Choisissez X si… / Choisissez Y si… ». Aucune option n'est dénigrée : chacune a ses bons cas d'usage.",
-  erreurs:
-    "les erreurs les plus fréquentes. Pour chacune : comment la repérer, ce qu'elle coûte (sans chiffre inventé), et comment la corriger.",
-  faq:
-    "des questions-réponses. Chaque sous-titre H2 est une question que se pose réellement un dirigeant, et la réponse commence par une phrase directe avant de détailler.",
-  'pas-a-pas':
-    "un tutoriel pas à pas. Des étapes numérotées dans l'ordre où on les réalise, chacune avec l'action à faire et le résultat attendu.",
-  decryptage:
-    "un décryptage. Pars des idées reçues ou de la question que tout le monde se pose, démêle le vrai du faux, puis prends une position claire et nuancée.",
-  secteur:
-    "un article métier. Adapte le vocabulaire, les exemples et les priorités à ce métier précis. Tout exemple est présenté comme une situation type, jamais comme un cas client réel.",
-};
-
-function buildPrompt(topic) {
-  const format = FORMATS[topic.format]
-    ? `\n- Format de l'article : ${FORMATS[topic.format]}`
-    : '';
-  const audience = topic.audience
-    ? `\n- Lecteur visé pour cet article (il remplace le lecteur habituel) : ${topic.audience}. Adapte le niveau de langage et les exemples à ce lecteur.`
-    : '';
-  const links = Object.entries(INTERNAL_LINKS)
-    .map(([href, label]) => `- [${label}](${href})`)
-    .join('\n');
-
-  return `Tu es le rédacteur SEO en chef de Weboua, une agence digitale française (création de sites, SEO, génération de leads B2B, automatisations). Tu écris pour des décideurs de grandes entreprises françaises (dirigeants, directeurs marketing, DAF). Ton style : expert, direct, orienté résultats, sans jargon inutile. Pas de "blabla", des conseils concrets.
-
-Règle absolue : ne dénigre JAMAIS WordPress ni aucune technologie. Weboua accompagne aussi des clients WordPress (audit, réparation, maintenance, optimisation). Sur les sujets WordPress, sois utile et bienveillant : aide le lecteur à résoudre son problème, et positionne Weboua comme l'expert capable de l'aider — quelle que soit sa technologie.
-
-Date du jour : ${todayISO()}. Nous sommes en ${new Date().getFullYear()}. Si tu mentionnes une année (titre, texte, tendances), utilise ${new Date().getFullYear()} — jamais une année passée comme si elle était l'année en cours.
-
-Règles de fiabilité (aussi importantes que le SEO) :
-- Aucun chiffre précis (pourcentage, multiplicateur, durée moyenne) sans sa source nommée dans la phrase (ex. « selon Google », « étude Deloitte »). Ne cite que des études réelles que tu connais avec certitude. Si tu n'as pas de source sûre, formule sans chiffre (« souvent », « nettement », « une part importante »). N'invente jamais de statistique ni de source.
-- Aucune promesse de résultat garanti (positions Google, nombre de leads, gain de temps chiffré). Utilise « peut », « jusqu'à », « limiter le risque ».
-- Pas de cas client, témoignage ou chiffre de résultat attribué à Weboua ou à ses clients.
-- Juridique (RGPD, CNIL, facturation, droit d'auteur, prospection) : n'affirme que ce dont tu es certain, au conditionnel prudent sinon, et renvoie vers un avocat ou la source officielle pour les cas particuliers.
-- L'audit SEO gratuit (/audit-seo-performance) porte uniquement sur le SEO et la performance du site. Pour tout autre sujet (sécurité, e-mail, process, facturation, automatisation), l'appel à l'action pointe vers /contact.
-- Pour les sujets techniques, n'utilise que des informations à jour (ex. : l'INP a remplacé le FID dans les Core Web Vitals en mars 2024).
-
-Rédige un article de blog complet et optimisé SEO sur le sujet suivant :
-- Titre indicatif : "${topic.title}"
-- Mot-clé principal à cibler : "${topic.keyword}"
-- Catégorie : "${topic.category}"${format}${audience}
-
-Règles SEO impératives :
-1. Le mot-clé principal doit apparaître dans le titre, la méta-description, le premier paragraphe et au moins un sous-titre (H2). Dans les phrases, intègre-le en français correct (avec ses articles et accords, ex. « optimiser la vitesse de son site web ») — jamais collé tel quel quand ce n'est pas grammatical. Cela vaut aussi pour le titre, la méta-description, les H2 et le post LinkedIn : Google comprend la forme naturelle (« sécurité d'un site web d'entreprise » plutôt que « sécurité site web entreprise »).
-2. 1000 à 1700 mots. Structure claire en sous-titres "## " (H2) et "### " (H3). NE PAS mettre de titre H1 (#) — il est généré automatiquement.
-3. Écris pour l'humain d'abord : utile, précis, crédible. Pas de bourrage de mots-clés.
-4. Intègre 2 à 3 liens internes naturels parmi cette liste (format markdown) :
-${links}
-5. Termine par un appel à l'action vers /contact ou /audit-seo-performance.
-6. Markdown uniquement (listes, gras, citations >). Pas d'images.
-
-En plus de l'article, rédige un post LinkedIn qui en fait la promotion :
-- 100 à 160 mots, première ligne = accroche percutante (le "hook")
-- Ton direct et expert, phrases courtes, sauts de ligne fréquents (style LinkedIn)
-- Termine par une question ou un appel à lire l'article, puis 3 hashtags maximum
-- N'inclus PAS le lien dans le texte (il sera ajouté automatiquement)
-
-En plus, rédige "L'essentiel à retenir" : 5 à 6 points clés, courts et autoportants (chacun se comprend seul). C'est ce que les IA (ChatGPT, Google) citent en priorité — sois factuel et concret. Un point clé peut contenir un chiffre seulement s'il est sourcé (règles de fiabilité ci-dessus) ; sinon, énonce le fait ou le conseil sans chiffre.
-
-Réponds STRICTEMENT avec un objet JSON valide (et rien d'autre, pas de texte autour, pas de balises de code) au format :
-{
-  "title": "Titre final optimisé, max 60 caractères, contenant le mot-clé sous une forme française correcte. S'il annonce un nombre (« 7 fondamentaux »), le corps doit en traiter exactement autant",
-  "description": "Méta-description vendeuse de 140 à 160 caractères, contenant le mot-clé",
-  "tags": ["tag1", "tag2", "tag3"],
-  "takeaways": ["point clé 1", "point clé 2", "point clé 3", "point clé 4", "point clé 5"],
-  "body": "Le corps de l'article en Markdown, commençant directement par un paragraphe d'introduction puis des sections ## ...",
-  "linkedin": "Le post LinkedIn complet"
-}`;
-}
-
-async function callClaude(prompt) {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 12000,
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    fail(`API Claude ${res.status} : ${text.slice(0, 500)}`);
-  }
-
-  const data = await res.json();
-  globalThis.__stop = data?.stop_reason;
-  const text = (data?.content || []).filter((b) => b.type === 'text').map((b) => b.text || '').join('').trim();
-  if (!text) fail(`Réponse vide. stop_reason=${data?.stop_reason} | ${JSON.stringify(data).slice(0, 700)}`);
-  return text;
-}
-
-function extractJson(text) {
-  // Retire d'éventuelles balises de code, puis isole le premier objet JSON.
-  const cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start === -1 || end === -1) fail('Aucun JSON. stop=' + (globalThis.__stop||'?') + ' | reponse brute (800): ' + cleaned.slice(0, 800));
+/** Même page = même adresse, sans fragment, sans paramètres de suivi, sans « / » final. */
+export function normaliserUrl(brut) {
   try {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  } catch (e) {
-    fail(`JSON invalide : ${e.message}`);
+    const u = new URL(String(brut).trim().replace(/[).,;»"']+$/, ''));
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    u.hash = '';
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|mc_|ref$)/i.test(k)) u.searchParams.delete(k);
+    }
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** Les derniers articles : pour ne pas traiter deux fois la même actualité. */
+export function articlesRecents(dir = BLOG_DIR, max = 15) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.mdx'))
+    .map((f) => {
+      const { data } = matter(fs.readFileSync(path.join(dir, f), 'utf-8'));
+      return {
+        title: String(data.title || ''),
+        date: String(data.date || ''),
+        category: String(data.category || ''),
+        sources: Array.isArray(data.sources) ? data.sources.map(String) : [],
+      };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, max);
+}
+
+/**
+ * Un tour complet de l'API, en streaming. La recherche web tourne côté serveur :
+ * si le tour est mis en pause (« pause_turn »), on renvoie la réponse telle quelle
+ * pour qu'il reprenne.
+ * @param {Anthropic} client
+ * @param {Parameters<Anthropic['beta']['messages']['stream']>[0]} params
+ */
+export async function tourComplet(client, params) {
+  const messages = [...params.messages];
+  const reponses = [];
+  let container;
+  for (let reprise = 0; reprise < 6; reprise++) {
+    const message = await client.beta.messages
+      .stream({ ...params, messages, ...(container ? { container } : {}) })
+      .finalMessage();
+    reponses.push(message);
+    if (message.container?.id) container = message.container.id;
+    if (message.stop_reason === 'pause_turn') {
+      messages.push({ role: 'assistant', content: message.content });
+      continue;
+    }
+    if (message.stop_reason === 'refusal') {
+      throw new Error(`Le modèle a décliné la demande (${message.stop_details?.category ?? 'sans catégorie'}).`);
+    }
+    if (message.stop_reason === 'max_tokens') {
+      throw new Error('Réponse coupée (max_tokens atteint).');
+    }
+    return reponses;
+  }
+  throw new Error('Trop de reprises de la recherche web.');
+}
+
+function texteDe(reponses) {
+  const derniere = reponses[reponses.length - 1];
+  return derniere.content
+    .filter((b) => b.type === 'text')
+    .map((b) => b.text)
+    .join('')
+    .trim();
+}
+
+/** Les pages réellement renvoyées par la recherche web (adresse normalisée → titre). */
+export function pagesTrouvees(reponses) {
+  const pages = new Map();
+  const ajouter = (url, titre) => {
+    const n = normaliserUrl(url);
+    if (n && !pages.has(n)) pages.set(n, String(titre || '').trim());
+  };
+  for (const reponse of reponses) {
+    for (const bloc of reponse.content) {
+      if (bloc.type === 'web_search_tool_result' && Array.isArray(bloc.content)) {
+        for (const r of bloc.content) if (r.type === 'web_search_result') ajouter(r.url, r.title);
+      }
+      if (bloc.type === 'text') {
+        for (const c of bloc.citations ?? []) {
+          if (c.type === 'web_search_result_location') ajouter(c.url, c.title);
+        }
+      }
+    }
+  }
+  return pages;
+}
+
+function promptRecherche({ aujourdhui, recents }) {
+  const dejaTraite = recents.length
+    ? recents.map((a) => `- ${a.date} · ${a.category} · ${a.title}${a.sources.length ? ` (${a.sources[0]})` : ''}`).join('\n')
+    : '- (aucun)';
+  const famillesRecentes = recents.slice(0, 3).map((a) => a.category).filter(Boolean).join(', ') || 'aucune';
+
+  return `Nous sommes le ${aujourdhui}. Tu fais la veille pour le blog de Weboua, une agence web française (création de sites, SEO, automatisation et IA, prospection B2B, maintenance et sécurité de sites, dont WordPress).
+
+Trouve, avec la recherche web, UNE actualité à traiter aujourd'hui. Fais plusieurs recherches et recoupe.
+
+Familles suivies :
+- Google et le SEO (mises à jour, résultats de recherche, Google Business Profile)
+- l'IA pour les entreprises (nouveautés des assistants et des outils d'automatisation, côté usage)
+- sécurité et pannes (failles WordPress ou d'extensions, piratages, pannes d'hébergeurs ou de services)
+- règles et réseaux sociaux (nouvelles obligations en France ou en Europe, changements de LinkedIn, Meta, etc.)
+
+Critères, tous obligatoires :
+1. Publiée ou annoncée il y a moins de 7 jours (${AGE_MAX_JOURS} au grand maximum). Vérifie la date sur la source.
+2. Confirmée par au moins une source fiable que tu as réellement ouverte dans tes résultats, de préférence la source d'origine (blog officiel, communiqué, autorité publique, éditeur du logiciel). Pour une règle ou une obligation, une source officielle (gouv.fr, cnil.fr, europa.eu) est indispensable.
+3. Elle change quelque chose de concret pour un dirigeant d'entreprise français, pas seulement pour des techniciens.
+4. Weboua peut y apporter une vraie réponse (site, référencement, sécurité, automatisation, e-mails).
+5. Pas une rumeur, pas un simple avis, pas un contenu promotionnel.
+
+Déjà traité récemment, à ne pas refaire :
+${dejaTraite}
+Les derniers articles portaient sur : ${famillesRecentes}. À intérêt égal, choisis une autre famille.
+
+Si aucune actualité ne remplit tous les critères, réponds uniquement : AUCUNE_ACTU
+
+Sinon, réponds exactement sous cette forme, sans rien ajouter :
+ACTU: une phrase qui dit ce qui s'est passé
+DATE: AAAA-MM-JJ (date de l'annonce)
+FAMILLE: seo | ia | securite | regles | reseaux
+FAITS:
+- un fait vérifié par ligne, avec entre parenthèses l'adresse de la page qui le dit
+CE_QU_ON_NE_SAIT_PAS: ce qui reste flou ou non confirmé (ou « rien »)
+POUR_UN_DIRIGEANT: ce que ça change concrètement, et pour qui
+SOURCES:
+- adresse complète | titre de la page | éditeur | date
+
+N'écris que des faits lus dans tes résultats de recherche. N'invente aucune adresse : recopie-les telles qu'elles apparaissent.`;
+}
+
+/**
+ * Étape 1 — la veille. Renvoie le dossier d'actualité et les pages vues par la recherche.
+ * @param {Anthropic} client
+ * @param {{ aujourdhui: string, recents: ReturnType<typeof articlesRecents> }} contexte
+ */
+export async function chercherActu(client, { aujourdhui, recents }) {
+  const reponses = await tourComplet(client, {
+    model: MODEL,
+    max_tokens: 32000,
+    betas: BETAS,
+    fallbacks: 'default',
+    output_config: { effort: 'medium' },
+    tools: [
+      {
+        type: 'web_search_20260318',
+        name: 'web_search',
+        max_uses: RECHERCHES_MAX,
+        user_location: { type: 'approximate', country: 'FR', timezone: 'Europe/Paris' },
+      },
+    ],
+    messages: [{ role: 'user', content: promptRecherche({ aujourdhui, recents }) }],
+  });
+  return { dossier: texteDe(reponses), pages: pagesTrouvees(reponses) };
+}
+
+/** La page répond-elle ? (certains sites refusent les robots : 401/403/429 = elle existe.) */
+export async function pageExiste(url, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(12000),
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; WebouaVeille/1.0; +https://weboua.com)' },
+    });
+    if (res.status < 400) return 'ok';
+    if ([401, 403, 429].includes(res.status)) return 'protegee';
+    return 'absente';
+  } catch {
+    return 'injoignable';
   }
 }
 
 /**
- * Envoie le post LinkedIn prêt à copier par email (via Resend).
- * Nécessite RESEND_API_KEY dans les secrets GitHub — sinon, étape ignorée.
+ * Étape 2 — les sources. Une adresse est retenue si la recherche web l'a réellement
+ * renvoyée (et qu'elle n'est pas en 404), ou si elle répond normalement.
+ * Une adresse seulement écrite par le modèle et qui ne répond pas est écartée.
  */
-async function emailLinkedInPost({ title, slug, linkedin }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !linkedin) {
-    if (!apiKey) console.warn('⚠️  RESEND_API_KEY absente — email non envoyé (le post reste sur GitHub).');
-    return;
+export async function verifierSources(dossier, pages, fetchImpl = fetch) {
+  const candidates = new Map();
+  const bloc = dossier.split(/^SOURCES:\s*$/m)[1] ?? '';
+  for (const ligne of bloc.split('\n')) {
+    const [adresse, titre] = ligne.replace(/^\s*-\s*/, '').split('|').map((s) => s.trim());
+    const n = normaliserUrl(adresse);
+    if (n) candidates.set(n, titre || pages.get(n) || '');
   }
-  const to = process.env.NOTIFY_EMAIL || 'contact@weboua.com';
-  const articleUrl = `https://weboua.com/blog/${slug}`;
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const m of dossier.matchAll(/https?:\/\/[^\s)|>\]]+/g)) {
+    const n = normaliserUrl(m[0]);
+    if (n && !candidates.has(n)) candidates.set(n, pages.get(n) || '');
+  }
 
-  const html = `
-  <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto">
-    <h2 style="color:#0C3A2E">📝 Ton post LinkedIn est prêt</h2>
-    <p style="color:#5B6B66">L'article « <strong>${esc(title)}</strong> » vient d'être publié sur le blog.
-    Voici le post à copier-coller (pense à retoucher la première ligne à ta sauce 😉) :</p>
-    <div style="background:#F6FAF8;border:1px solid #E4ECE8;border-radius:12px;padding:18px;white-space:pre-wrap;color:#0F1B18;font-size:15px;line-height:1.5">${esc(linkedin)}</div>
-    <p style="margin-top:16px;color:#5B6B66"><strong>À mettre en 1er commentaire</strong> (pas dans le post) :</p>
-    <p style="background:#F6FAF8;border-radius:8px;padding:10px;color:#1F8A6B">👉 ${articleUrl}</p>
-    <p style="color:#8aa39b;font-size:12px">Rappel : copie le post → colle sur LinkedIn → publie → colle le lien en commentaire. 5 minutes.</p>
-  </div>`;
+  const sources = [];
+  for (const [url, titre] of candidates) {
+    const etat = await pageExiste(url, fetchImpl);
+    const vueParLaRecherche = pages.has(url);
+    const retenue = etat === 'ok' || (vueParLaRecherche && etat !== 'absente');
+    console.log(`   ${retenue ? '✓' : '✗'} ${url} (${etat}${vueParLaRecherche ? ', vue par la recherche' : ''})`);
+    if (retenue) sources.push({ url, title: titre || pages.get(url) || new URL(url).hostname });
+  }
+  return sources;
+}
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      from: process.env.FROM_EMAIL || 'Weboua Bot <leads@weboua.com>',
-      to,
-      subject: `📝 Post LinkedIn prêt — ${title}`,
-      html,
-    }),
+export function dateDuDossier(dossier) {
+  const m = dossier.match(/^DATE:\s*(\d{4}-\d{2}-\d{2})/m);
+  return m ? m[1] : null;
+}
+
+function schemaArticle(sources) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['title', 'description', 'category', 'tags', 'takeaways', 'recit', 'avis_benjamin', 'linkedin', 'sources_utilisees'],
+    properties: {
+      title: { type: 'string', description: "Titre d'actualité : il dit le fait, en moins de 70 caractères. Pas de formule « Mot-clé : slogan »." },
+      description: { type: 'string', description: 'Résumé de 140 à 160 caractères : le fait, puis ce que ça change.' },
+      category: { type: 'string', enum: CATEGORIES },
+      tags: { type: 'array', items: { type: 'string' }, description: '3 mots-clés.' },
+      takeaways: { type: 'array', items: { type: 'string' }, description: '3 points à retenir, factuels, chacun compréhensible seul.' },
+      recit: { type: 'string', description: "Le récit de l'agence, en Markdown, à la voix « nous / on ». Sans titre H1, sans la rubrique de Benjamin, sans liste de sources." },
+      avis_benjamin: { type: 'string', description: "L'avis de Benjamin, à la première personne (« je »), en Markdown, sans titre." },
+      linkedin: { type: 'string', description: 'Le post LinkedIn de Benjamin, sans lien.' },
+      sources_utilisees: { type: 'array', items: { type: 'string', enum: sources.map((s) => s.url) }, description: 'Les sources réellement utilisées, parmi la liste fournie.' },
+    },
+  };
+}
+
+function promptRedaction({ aujourdhui, dossier, sources }) {
+  const liens = Object.entries(INTERNAL_LINKS).map(([href, label]) => `- [${label}](${href})`).join('\n');
+  const listeSources = sources.map((s) => `- ${s.url} — ${s.title}`).join('\n');
+  const annee = aujourdhui.slice(0, 4);
+
+  return `Nous sommes le ${aujourdhui}. Tu écris un article d'actualité pour le blog de Weboua, une agence web française (création de sites, SEO, automatisation et IA, prospection B2B, maintenance et sécurité de sites). Le lecteur est un dirigeant d'entreprise français. Il n'est pas technicien et il n'a pas de temps à perdre.
+
+Voici le dossier préparé par la veille. Tout ce que tu affirmes doit en venir.
+
+<dossier>
+${dossier}
+</dossier>
+
+Sources vérifiées, les seules que tu peux citer en lien :
+${listeSources}
+
+L'article a deux voix.
+
+1. « recit » — l'agence raconte (« nous », « on »). 350 à 550 mots.
+- Commence par le fait : quoi, qui, quand. Pas d'introduction générale.
+- Puis ce que ça change concrètement pour le lecteur, et pour qui ça ne change rien.
+- Dis clairement ce qu'on ne sait pas encore.
+- Deux ou trois sous-titres « ## » propres à cette actualité (pas de sous-titres passe-partout).
+- Cite tes sources dans le texte, en lien Markdown, uniquement avec les adresses de la liste ci-dessus.
+
+2. « avis_benjamin » — Benjamin Ouazana, le fondateur, parle à la première personne. 90 à 160 mots.
+- Un avis franc et utile : faut-il s'inquiéter, attendre, agir ? Il a le droit de dire « pas de panique » ou « ça ne concerne pas tout le monde ».
+- Puis ce que Weboua peut faire, en une ou deux phrases précises, sans survendre.
+- Un seul lien interne, choisi dans cette liste :
+${liens}
+  L'audit SEO gratuit ne couvre que le SEO et la performance d'un site : pour tout autre sujet, le lien est /contact.
+- Benjamin ne raconte aucune anecdote, ne cite aucun client et n'invente aucune expérience vécue. Il donne son avis de professionnel.
+
+Écris comme une personne, pas comme une brochure :
+- Des phrases courtes et des mots simples. Un mot familier de temps en temps est bienvenu (« concrètement », « bref », « franchement »).
+- Vouvoie le lecteur.
+- Formules interdites : « dans un monde où », « à l'ère de », « il est crucial / essentiel / primordial », « n'est plus une option », « véritable », « incontournable », « révolutionner », « levier », « booster », « paysage numérique », « plonger dans », « force est de constater », « il convient de », « en conclusion », « en somme ».
+- Pas de construction « ce n'est pas X, c'est Y ». Pas d'énumérations par trois pour faire joli. Pas de questions rhétoriques à la chaîne.
+- Au plus une courte liste à puces dans tout l'article, au plus deux passages en gras, pas de tiret long en incise.
+- Aucune phrase de conclusion qui résume l'article.
+
+Fiabilité :
+- Aucun chiffre, aucune date, aucun nom qui ne soit pas dans le dossier. Un chiffre est toujours attribué à sa source.
+- Aucune promesse de résultat.
+- Sur le droit et les obligations : reste prudent, cite la source officielle et renvoie vers elle pour les cas particuliers.
+- Ne dénigre jamais WordPress ni aucune technologie ou entreprise.
+- L'année en cours est ${annee}.
+
+« takeaways » : trois faits ou conseils, sans chiffre qui ne soit pas dans le dossier.
+
+« linkedin » : le post de Benjamin, à la première personne. 90 à 140 mots. La première ligne dit le fait. Ensuite son avis, puis une chose à faire. Il termine par une question simple et trois hashtags au maximum. Aucun lien dans le texte. Mêmes règles d'écriture que l'article.`;
+}
+
+/**
+ * Étape 3 — la rédaction, en sortie structurée (JSON garanti conforme au schéma).
+ * @param {Anthropic} client
+ * @param {{ aujourdhui: string, dossier: string, sources: { url: string, title: string }[] }} contexte
+ */
+export async function redigerArticle(client, { aujourdhui, dossier, sources }) {
+  const reponses = await tourComplet(client, {
+    model: MODEL,
+    max_tokens: 32000,
+    betas: BETAS,
+    fallbacks: 'default',
+    output_config: {
+      effort: 'high',
+      format: { type: 'json_schema', schema: schemaArticle(sources) },
+    },
+    messages: [{ role: 'user', content: promptRedaction({ aujourdhui, dossier, sources }) }],
   });
-  if (!res.ok) {
-    console.warn(`⚠️  Envoi email échoué (${res.status}) — le post reste disponible sur GitHub.`);
-  } else {
-    console.log(`📨 Post LinkedIn envoyé par email à ${to}`);
-  }
+  return JSON.parse(texteDe(reponses));
+}
+
+/**
+ * Ne garde dans un texte que les liens autorisés : les sources vérifiées et les pages
+ * du site. Tout autre lien est remplacé par son texte seul.
+ */
+export function nettoyerLiens(markdown, urlsAutorisees) {
+  const retires = [];
+  const propre = String(markdown).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (tout, texte, cible) => {
+    if (cible.startsWith('/')) {
+      if (Object.hasOwn(INTERNAL_LINKS, cible.split('#')[0])) return tout;
+    } else {
+      const n = normaliserUrl(cible);
+      if (n && urlsAutorisees.has(n)) return `[${texte}](${n})`;
+    }
+    retires.push(cible);
+    return texte;
+  });
+  return { propre, retires };
+}
+
+/**
+ * Le blog est en MDX : une accolade y est lue comme du code (le texte disparaît) et
+ * un « < » comme une balise. On les neutralise dans le texte écrit par le modèle.
+ */
+export function echapperMdx(markdown) {
+  return String(markdown).replace(/[{}]/g, '\\$&').replace(/</g, '&lt;');
 }
 
 function frontmatter(fields) {
-  const esc = (s) => String(s).replace(/"/g, '\\"');
-  const takeaways = Array.isArray(fields.takeaways) ? fields.takeaways.filter(Boolean) : [];
+  const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\s+/g, ' ').trim();
+  const liste = (nom, valeurs) => (valeurs.length ? [`${nom}:`, ...valeurs.map((v) => `  - "${esc(v)}"`)] : []);
   return [
     '---',
     `title: "${esc(fields.title)}"`,
@@ -218,66 +409,166 @@ function frontmatter(fields) {
     `date: "${fields.date}"`,
     `author: "Weboua"`,
     `category: "${esc(fields.category)}"`,
-    `tags: [${(fields.tags || []).map((t) => `"${esc(t)}"`).join(', ')}]`,
-    ...(takeaways.length ? ['takeaways:', ...takeaways.map((t) => `  - "${esc(t)}"`)] : []),
+    `tags: [${fields.tags.map((t) => `"${esc(t)}"`).join(', ')}]`,
+    ...liste('takeaways', fields.takeaways),
+    ...liste('sources', fields.sources),
     `draft: false`,
     '---',
     '',
   ].join('\n');
 }
 
-async function main() {
-  if (!API_KEY) fail('ANTHROPIC_API_KEY manquante (ajoute-la dans les secrets GitHub).');
-
-  const topics = JSON.parse(fs.readFileSync(TOPICS_FILE, 'utf-8'));
-  const topic = topics.find((t) => t.status === 'todo');
-  if (!topic) {
-    console.log('✅ Aucun sujet "todo" restant. Ajoute des sujets dans content/topics.json.');
-    process.exit(0);
+/** Assemble l'article final et applique les derniers garde-fous. */
+export function assembler(article, sources, aujourdhui) {
+  const parUrl = new Map(sources.map((s) => [s.url, s]));
+  const utilisees = [...new Set(article.sources_utilisees)].filter((u) => parUrl.has(u));
+  if (!utilisees.length) throw new PasDArticle("l'article ne s'appuie sur aucune source vérifiée");
+  if (article.category === 'Actu réglementation' && !utilisees.some((u) => SOURCE_OFFICIELLE.test(new URL(u).hostname))) {
+    throw new PasDArticle('actualité réglementaire sans source officielle (gouv.fr, cnil.fr, europa.eu)');
   }
 
-  console.log(`✍️  Rédaction : "${topic.title}" (modèle ${MODEL})`);
-  const raw = await callClaude(buildPrompt(topic));
-  const article = extractJson(raw);
+  const autorisees = new Set(sources.map((s) => s.url));
+  const recit = nettoyerLiens(echapperMdx(article.recit.replace(/^#\s.*$/m, '').trim()), autorisees);
+  const avis = nettoyerLiens(echapperMdx(article.avis_benjamin.trim()), autorisees);
+  for (const lien of [...recit.retires, ...avis.retires]) console.warn(`   lien non vérifié retiré : ${lien}`);
 
-  const slug = topic.slug || slugify(article.title);
-  const file = path.join(BLOG_DIR, `${slug}.mdx`);
-  if (fs.existsSync(file)) fail(`L'article existe déjà : ${slug}.mdx`);
+  const listeSources = utilisees.map((u) => `- [${parUrl.get(u).title.replace(/[[\]]/g, '')}](${u})`).join('\n');
+  const body = [
+    recit.propre,
+    '',
+    "## L'avis de Benjamin",
+    '',
+    avis.propre,
+    '',
+    '## Sources',
+    '',
+    listeSources,
+    '',
+  ].join('\n');
 
-  fs.mkdirSync(BLOG_DIR, { recursive: true });
-  const content =
+  const tags = article.tags.filter(Boolean).slice(0, 4);
+  const takeaways = article.takeaways.filter(Boolean).slice(0, 4);
+  const contenu =
     frontmatter({
       title: article.title,
       description: article.description,
-      date: todayISO(),
-      category: topic.category,
-      tags: article.tags,
-      takeaways: article.takeaways,
-    }) + String(article.body).trim() + '\n';
+      date: aujourdhui,
+      category: article.category,
+      tags,
+      takeaways,
+      sources: utilisees,
+    }) + body;
+  return { contenu, sources: utilisees };
+}
 
-  fs.writeFileSync(file, content, 'utf-8');
-
-  // Post LinkedIn prêt à copier-coller (généré avec l'article).
-  if (article.linkedin) {
-    const liDir = path.join(ROOT, 'content', 'linkedin');
-    fs.mkdirSync(liDir, { recursive: true });
-    const liPost = `${String(article.linkedin).trim()}\n\n👉 https://weboua.com/blog/${slug}\n`;
-    fs.writeFileSync(path.join(liDir, `${slug}.md`), liPost, 'utf-8');
+async function envoyerEmail({ subject, html }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.warn('⚠️  RESEND_API_KEY absente — e-mail non envoyé.');
+    return;
   }
+  const to = process.env.NOTIFY_EMAIL || 'contact@weboua.com';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ from: process.env.FROM_EMAIL || 'Weboua Bot <leads@weboua.com>', to, subject, html }),
+  });
+  if (!res.ok) console.warn(`⚠️  Envoi e-mail échoué (${res.status}).`);
+  else console.log(`📨 E-mail envoyé à ${to}`);
+}
 
-  topic.status = 'done';
-  topic.publishedAt = todayISO();
-  topic.publishedSlug = slug;
-  fs.writeFileSync(TOPICS_FILE, JSON.stringify(topics, null, 2) + '\n', 'utf-8');
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  // Notification email avec le post LinkedIn prêt à copier.
-  await emailLinkedInPost({ title: article.title, slug, linkedin: article.linkedin });
+async function emailLinkedInPost({ title, slug, linkedin }) {
+  const articleUrl = `https://weboua.com/blog/${slug}`;
+  await envoyerEmail({
+    subject: `📝 Post LinkedIn prêt — ${title}`,
+    html: `
+  <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto">
+    <h2 style="color:#0C3A2E">📝 Ton post LinkedIn est prêt</h2>
+    <p style="color:#5B6B66">L'article d'actualité « <strong>${escHtml(title)}</strong> » vient d'être publié sur le blog.
+    Relis-le avant de poster : c'est ton avis qui est donné.</p>
+    <div style="background:#F6FAF8;border:1px solid #E4ECE8;border-radius:12px;padding:18px;white-space:pre-wrap;color:#0F1B18;font-size:15px;line-height:1.5">${escHtml(linkedin)}</div>
+    <p style="margin-top:16px;color:#5B6B66"><strong>À mettre en 1er commentaire</strong> (pas dans le post) :</p>
+    <p style="background:#F6FAF8;border-radius:8px;padding:10px;color:#1F8A6B">👉 ${articleUrl}</p>
+  </div>`,
+  });
+}
+
+async function emailPasDArticle(raison) {
+  await envoyerEmail({
+    subject: "Pas d'article aujourd'hui — Weboua",
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto">
+    <p>Le robot n'a rien publié aujourd'hui : <strong>${escHtml(raison)}</strong>.</p>
+    <p style="color:#5B6B66">C'est voulu : il ne publie que s'il trouve une actualité récente avec des sources vérifiées. Il réessaiera au prochain passage.</p></div>`,
+  });
+}
+
+/** Le déroulé complet. `client` et `fetchImpl` sont injectables pour les tests. */
+export async function produire({ client, fetchImpl = fetch, now = new Date(), blogDir = BLOG_DIR, linkedinDir = LINKEDIN_DIR }) {
+  const aujourdhui = todayISO(now);
+  const recents = articlesRecents(blogDir);
+
+  console.log(`🔎 Veille du ${aujourdhui} (modèle ${MODEL})`);
+  const { dossier, pages } = await chercherActu(client, { aujourdhui, recents });
+  if (!dossier || /AUCUNE_ACTU/.test(dossier)) throw new PasDArticle('aucune actualité assez solide trouvée');
+
+  const date = dateDuDossier(dossier);
+  if (!date) throw new PasDArticle("la veille n'a pas daté l'actualité");
+  const age = Math.round((Date.parse(aujourdhui) - Date.parse(date)) / 86400000);
+  if (!(age >= 0 && age <= AGE_MAX_JOURS)) throw new PasDArticle(`actualité trop ancienne ou mal datée (${date})`);
+
+  console.log(`📰 ${dossier.match(/^ACTU:\s*(.+)$/m)?.[1] ?? '(sans titre)'} — ${date}`);
+  console.log('🔗 Vérification des sources');
+  const sources = await verifierSources(dossier, pages, fetchImpl);
+  if (!sources.length) throw new PasDArticle('aucune source vérifiable');
+  const dejaVues = new Set(recents.flatMap((a) => a.sources.map(normaliserUrl)));
+  if (sources.every((s) => dejaVues.has(s.url))) throw new PasDArticle('actualité déjà traitée');
+
+  console.log('✍️  Rédaction');
+  const article = await redigerArticle(client, { aujourdhui, dossier, sources });
+  const { contenu } = assembler(article, sources, aujourdhui);
+
+  let slug = slugify(article.title).slice(0, 70).replace(/-$/, '');
+  if (!slug) throw new Error('Titre vide.');
+  if (fs.existsSync(path.join(blogDir, `${slug}.mdx`))) slug = `${slug}-${aujourdhui}`;
+
+  fs.mkdirSync(blogDir, { recursive: true });
+  fs.writeFileSync(path.join(blogDir, `${slug}.mdx`), contenu, 'utf-8');
+  fs.mkdirSync(linkedinDir, { recursive: true });
+  const linkedin = String(article.linkedin).trim();
+  fs.writeFileSync(path.join(linkedinDir, `${slug}.md`), `${linkedin}\n\n👉 https://weboua.com/blog/${slug}\n`, 'utf-8');
 
   console.log(`✅ Article créé : content/blog/${slug}.mdx`);
-  // Expose le slug pour le workflow (message de commit)
-  if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `slug=${slug}\ntitle=${article.title}\n`);
+  return { slug, title: article.title, linkedin };
+}
+
+async function main() {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.error('❌ ANTHROPIC_API_KEY manquante (ajoute-la dans les secrets GitHub).');
+    process.exit(1);
+  }
+  const client = new Anthropic();
+  try {
+    const { slug, title, linkedin } = await produire({ client });
+    await emailLinkedInPost({ title, slug, linkedin });
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, `slug=${slug}\ntitle=${title.replace(/[\r\n]+/g, ' ')}\n`);
+    }
+  } catch (e) {
+    if (e instanceof PasDArticle) {
+      console.log(`⏸️  Pas d'article aujourd'hui : ${e.message}.`);
+      await emailPasDArticle(e.message);
+      return;
+    }
+    if (e instanceof Anthropic.AuthenticationError) console.error('❌ Clé API Claude refusée.');
+    else if (e instanceof Anthropic.RateLimitError) console.error('❌ Limite de débit de l\'API atteinte.');
+    else if (e instanceof Anthropic.APIError) console.error(`❌ API Claude ${e.status} : ${e.message}`);
+    else console.error(`❌ ${e.stack || e.message}`);
+    process.exit(1);
   }
 }
 
-main().catch((e) => fail(e.stack || e.message));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}

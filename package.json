@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "googleapis": "^144.0.0",
     "gray-matter": "^4.0.3",
     "next": "^14.2.35",

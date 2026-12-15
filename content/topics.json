@@ -368,7 +368,7 @@
     "keyword": "Google Ads ou SEO",
     "category": "Acquisition",
     "format": "comparatif",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "site-internet-artisan-devis",
@@ -377,7 +377,7 @@
     "category": "Création de sites",
     "format": "secteur",
     "audience": "des artisans et dirigeants de petites entreprises du bâtiment (plombier, électricien, menuisier, couvreur…), peu à l'aise avec le jargon web",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "maintenance-site-internet-contrat",
@@ -385,7 +385,7 @@
     "keyword": "maintenance site internet",
     "category": "Maintenance",
     "format": "checklist",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "seo-combien-de-temps-resultats",
@@ -393,7 +393,7 @@
     "keyword": "SEO combien de temps",
     "category": "SEO",
     "format": "faq",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "crm-pme-comment-choisir",
@@ -401,7 +401,7 @@
     "keyword": "CRM PME",
     "category": "Automatisation & IA",
     "format": "guide",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "formulaire-de-contact-erreurs",
@@ -409,7 +409,7 @@
     "keyword": "formulaire de contact",
     "category": "Conversion",
     "format": "erreurs",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "wordpress-ou-site-sur-mesure",
@@ -417,7 +417,7 @@
     "keyword": "WordPress ou site sur mesure",
     "category": "Création de sites",
     "format": "comparatif",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "avis-clients-google-obtenir",
@@ -425,7 +425,7 @@
     "keyword": "avis clients Google",
     "category": "SEO local",
     "format": "pas-a-pas",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "linkedin-dirigeant-profil-ou-page",
@@ -433,7 +433,7 @@
     "keyword": "LinkedIn dirigeant",
     "category": "Acquisition",
     "format": "comparatif",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "nom-de-domaine-choisir-proteger",
@@ -441,7 +441,7 @@
     "keyword": "nom de domaine",
     "category": "Maintenance",
     "format": "guide",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "referencement-chatgpt-ia-geo",
@@ -449,7 +449,7 @@
     "keyword": "référencement ChatGPT",
     "category": "SEO",
     "format": "decryptage",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "onboarding-client-automatiser",
@@ -457,7 +457,7 @@
     "keyword": "onboarding client automatisé",
     "category": "Automatisation & IA",
     "format": "pas-a-pas",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "choisir-agence-web-questions",
@@ -465,7 +465,7 @@
     "keyword": "choisir une agence web",
     "category": "Stratégie digitale",
     "format": "checklist",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "newsletter-entreprise-lancer",
@@ -473,7 +473,7 @@
     "keyword": "newsletter entreprise",
     "category": "Acquisition",
     "format": "pas-a-pas",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "site-internet-cabinet-conseil",
@@ -482,7 +482,7 @@
     "category": "Création de sites",
     "format": "secteur",
     "audience": "des consultants indépendants et dirigeants de petits cabinets de conseil, qui vendent une expertise et dont les clients arrivent surtout par recommandation",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "cahier-des-charges-site-internet",
@@ -490,7 +490,7 @@
     "keyword": "cahier des charges site internet",
     "category": "Création de sites",
     "format": "pas-a-pas",
-    "status": "todo"
+    "status": "pause"
   },
   {
     "slug": "refondre-ou-optimiser-son-site",
@@ -498,6 +498,6 @@
     "keyword": "refonte ou optimisation site internet",
     "category": "Stratégie digitale",
     "format": "decryptage",
-    "status": "todo"
+    "status": "pause"
   }
 ]
