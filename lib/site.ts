@@ -26,11 +26,14 @@ export const site = {
 export const clients: { name: string; url: string }[] = [
   { name: 'Groupe Optim', url: 'https://groupeoptim.fr' },
   { name: 'Optim Énergie', url: 'https://optimenergie.fr' },
+  { name: 'Optim Solar', url: 'https://optimsolar.fr' },
   { name: 'Eden Green', url: 'https://eden.green' },
   { name: 'AR Controls', url: 'https://arcontrols.fr' },
   { name: 'Agescom GTB', url: 'https://agescom-gtb.fr' },
   { name: 'We-Search', url: 'https://we-search.fr' },
   { name: 'CV We-Search', url: 'https://cv.we-search.fr' },
+  { name: 'We-Search Tech', url: 'https://we-search.tech' },
+  { name: 'We Consult', url: 'https://we-consult.fr' },
   { name: 'Mon Petit Parfait', url: 'https://monpetitparfait.fr' },
   { name: 'WP Sauvetage', url: 'https://wp-sauvetage.fr' },
   { name: 'ADE Solutions', url: 'https://ade-solutions.fr' },
@@ -39,6 +42,7 @@ export const clients: { name: string; url: string }[] = [
   { name: 'Pure Salmon France', url: 'https://puresalmonfrance.com' },
   { name: 'Lettershop', url: 'https://www.lettershop.fr' },
   { name: 'Le Salon Dermo', url: 'https://lesalondermo.com' },
+  { name: 'Villa Canopy', url: 'https://www.villacanopy.fr' },
 ];
 
 export type NavItem = { label: string; href: string; highlight?: boolean };
