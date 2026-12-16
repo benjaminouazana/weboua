@@ -1,12 +1,20 @@
-Google a lancé le 8 décembre sa mise à jour anti-spam de décembre 2026, dans tous les pays et toutes les langues. Le déploiement était terminé dès le 9.
+Google a fait le ménage dans ses résultats. En 28 heures.
 
-Mon avis : si votre trafic Google est stable, pas d'inquiétude. Si vous avez acheté des liens ou laissé un prestataire produire des contenus à la chaîne, c'est différent. Google prévient que pour les liens artificiels, corriger ses pratiques peut ne rien améliorer. La perte de classement peut durer.
+Sa mise à jour anti-spam de décembre a démarré le 8 et s'est terminée le 9, dans tous les pays et toutes les langues.
 
-Ce que je ferais cette semaine : comparer son trafic avant et après le 8 décembre, et demander noir sur blanc à son prestataire SEO quelles méthodes il utilise.
+Ce qu'il faut savoir :
+→ Si votre site a été touché, c'est déjà visible dans vos chiffres.
+→ Un site qui corrige ses pratiques peut remonter, mais Google parle de plusieurs mois.
+→ Pour les liens achetés, c'est différent : ce qu'ils ont fait gagner est perdu et ne se récupère pas.
 
-Une mise à jour principale est aussi annoncée pour décembre, sans date confirmée. Mieux vaut faire le ménage avant.
+Ma lecture : si votre trafic est stable et que vous n'avez jamais acheté de liens, pas de panique. Ça ne vous concerne probablement pas.
 
-Vous avez regardé vos statistiques depuis le 8 décembre ?
+Ce que je ferais cette semaine :
+1. Comparer mon trafic Google avant et après le 8 décembre.
+2. Demander noir sur blanc à mon prestataire SEO quelles méthodes il utilise.
+3. Noter la date de toute baisse : une autre mise à jour, plus large, est annoncée pour décembre.
+
+Si vous avez un doute sur votre site, écrivez-moi. On regarde ensemble.
 
 #SEO #Google #Référencement
 

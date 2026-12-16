@@ -184,6 +184,7 @@ Critères, tous obligatoires :
 3. Elle change quelque chose de concret pour un dirigeant d'entreprise français, pas seulement pour des techniciens.
 4. Weboua peut y apporter une vraie réponse (site, référencement, sécurité, automatisation, e-mails).
 5. Pas une rumeur, pas un simple avis, pas un contenu promotionnel.
+6. Quand un article résume un document officiel (documentation, communiqué, texte de loi), ouvre ce document et rapporte ce qu'il dit, lui, avec son adresse. Si tu n'as pas pu l'ouvrir, écris-le dans CE_QU_ON_NE_SAIT_PAS.
 
 Déjà traité récemment, à ne pas refaire :
 ${dejaTraite}
@@ -343,13 +344,22 @@ ${liens}
 Fiabilité :
 - Aucun chiffre, aucune date, aucun nom qui ne soit pas dans le dossier. Un chiffre est toujours attribué à sa source.
 - Aucune promesse de résultat.
+- Ne durcis jamais ce que dit une source : si elle écrit « peut », n'écris pas « va » ; si elle parle d'un avantage perdu, n'écris pas « sanction définitive ». Entre un document officiel et l'article qui le résume, c'est le document officiel qui fait foi.
 - Sur le droit et les obligations : reste prudent, cite la source officielle et renvoie vers elle pour les cas particuliers.
 - Ne dénigre jamais WordPress ni aucune technologie ou entreprise.
 - L'année en cours est ${annee}.
 
 « takeaways » : trois faits ou conseils, sans chiffre qui ne soit pas dans le dossier.
 
-« linkedin » : le post de Benjamin, à la première personne. 90 à 140 mots. La première ligne dit le fait. Ensuite son avis, puis une chose à faire. Il termine par une question simple et trois hashtags au maximum. Aucun lien dans le texte. Mêmes règles d'écriture que l'article.`;
+« linkedin » : le post de Benjamin sur cette actualité, à la première personne. 120 à 170 mots, des lignes courtes séparées par des lignes vides. Dans cet ordre :
+1. Une première ligne qui dit le fait, courte et concrète (pas de question, pas de « saviez-vous »).
+2. Une ou deux phrases : ce qui s'est passé et quand.
+3. « Ce qu'il faut savoir : » suivi de deux ou trois lignes qui commencent par « → », un fait par ligne.
+4. « Ma lecture : » son avis en une ou deux phrases. Il a le droit de dire que ça ne concerne pas tout le monde.
+5. « Ce que je ferais cette semaine : » suivi de deux ou trois actions numérotées, que le lecteur peut faire seul.
+6. Une phrase d'invitation simple, sans survendre (par exemple : « Si vous avez un doute sur votre site, écrivez-moi. »).
+7. Trois hashtags au maximum, sur la dernière ligne.
+Aucun lien dans le texte. Les limites de mise en forme de l'article (listes, gras) ne s'appliquent pas au post ; toutes les autres règles d'écriture et de fiabilité s'appliquent.`;
 }
 
 /**
