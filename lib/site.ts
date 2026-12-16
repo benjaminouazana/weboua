@@ -24,6 +24,7 @@ export const site = {
 
 /** Références clients affichées sur le site (liens sortants). */
 export const clients: { name: string; url: string }[] = [
+  { name: 'Ani Reserve', url: 'https://anireserve.com' },
   { name: 'Groupe Optim', url: 'https://groupeoptim.fr' },
   { name: 'Optim Énergie', url: 'https://optimenergie.fr' },
   { name: 'Optim Solar', url: 'https://optimsolar.fr' },
