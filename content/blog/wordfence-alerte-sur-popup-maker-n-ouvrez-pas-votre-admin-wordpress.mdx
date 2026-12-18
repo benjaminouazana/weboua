@@ -1,0 +1,56 @@
+---
+title: "Wordfence alerte sur Popup Maker, n'ouvrez pas votre admin WordPress"
+description: "Wordfence signale une attaque contre Popup Maker via ses notifications. Versions 1.17.1 à 1.24.0 : ne pas ouvrir l'admin WordPress pour mettre à jour."
+date: "2026-12-18"
+author: "Weboua"
+category: "Actu sécurité"
+tags: ["WordPress", "Popup Maker", "Sécurité"]
+takeaways:
+  - "Wordfence demande aux sites qui utilisent ou pourraient utiliser Popup Maker Core, versions 1.17.1 à 1.24.0, de ne pas ouvrir l'administration WordPress pour faire la mise à jour."
+  - "La même technique a visé des extensions ExtendThemes début décembre 2026 : le code sur WordPress.org était intact, ce sont les notifications du tableau de bord qui avaient été piégées."
+  - "Vérifiez la version de Popup Maker et faites la mise à jour sans passer par le tableau de bord, puis contrôlez vos comptes administrateurs et vos extensions installées."
+sources:
+  - "https://www.wordfence.com/blog"
+  - "https://thehackernews.com/2026/12/hackers-poison-wordpress-plugin.html"
+  - "https://cybersecuritynews.com/wordpress-plugin-vulnerability-6"
+  - "https://ctrlandt.substack.com/p/wordpress-a-jour-mais-compromis-langle"
+draft: false
+---
+Le 13 décembre 2026, Wordfence, éditeur d'une extension de sécurité pour WordPress, a publié une alerte sur Popup Maker, l'extension qui affiche des fenêtres pop-up sur les sites. Son titre parle d'une compromission de la chaîne d'approvisionnement par des flux de notifications piégés. La consigne est inhabituelle : si votre site utilise, ou pourrait utiliser, Popup Maker Core en version 1.17.1 à 1.24.0, **n'ouvrez pas votre administration WordPress pour faire la mise à jour** ([alerte Wordfence](https://www.wordfence.com/blog)).
+
+## Quand le tableau de bord sert de porte d'entrée
+
+Beaucoup d'extensions affichent des messages promotionnels dans le tableau de bord. Ces messages arrivent d'un serveur distant. La même technique a déjà servi début décembre contre des extensions de l'éditeur ExtendThemes. D'après un chercheur de Wordfence cité par [The Hacker News](https://thehackernews.com/2026/12/hackers-poison-wordpress-plugin.html), les attaquants n'avaient pas modifié le code des extensions sur WordPress.org. Ils avaient piégé ces flux de notifications. Si une notification piégée passe les contrôles d'affichage de l'extension, son script s'exécute dès qu'un utilisateur connecté ouvre l'une des pages concernées.
+
+Chez ExtendThemes, l'attaque installait une fausse extension nommée « WP Object Cache Extension ». Un composant cachait ensuite le compte pirate : retiré de la liste des utilisateurs, compteur d'utilisateurs baissé d'une unité, effacé de la liste des administrateurs suivie par Wordfence. Selon [Cyber Security News](https://cybersecuritynews.com/wordpress-plugin-vulnerability-6), le premier piratage confirmé date du 6 décembre, sur un site équipé de Kubio 2.9.5. Le jour même, WordPress.org a fermé huit extensions ExtendThemes et publié Kubio 2.9.5.1.
+
+Comme le souligne [Ctrl + T](https://ctrlandt.substack.com/p/wordpress-a-jour-mais-compromis-langle), le code distribué était resté intact. Le message reçu après l'installation, lui, avait changé. Bref, un site à jour pouvait quand même être compromis.
+
+## Popup Maker installé chez vous ? Voici quoi faire
+
+Si votre site affiche des pop-ups (inscription à la newsletter, promotion, formulaire de contact), il utilise peut-être Popup Maker. Dans ce cas, le simple fait de vous connecter pour mettre à jour peut déclencher l'attaque. Concrètement, on vous conseille :
+
+- de faire vérifier la version de Popup Maker sans passer par le tableau de bord, par la personne qui a un accès technique au site (prestataire, hébergeur) ;
+- de faire la mise à jour par le même chemin, sans ouvrir wp-admin ;
+- de contrôler ensuite les comptes administrateurs et les extensions installées, en cherchant une extension que vous ne reconnaissez pas.
+
+Si votre site n'utilise pas Popup Maker, cette alerte précise ne change rien pour vous. Et si un prestataire assure votre maintenance, posez-lui simplement la question.
+
+## Ce qu'on ignore encore sur Popup Maker
+
+On a pu lire le titre, la date et la consigne principale de l'alerte Wordfence, pas son contenu complet. On n'a pas trouvé de seconde source indépendante sur Popup Maker. La réponse de l'éditeur, la version corrigée et le nombre de sites touchés restent inconnus. On ne sait pas s'il existe des preuves d'exploitation, ni si WordPress.org a poussé un correctif automatique. On ne sait pas non plus quelle méthode Wordfence recommande pour mettre à jour sans ouvrir l'administration. Enfin, les comptes administrateurs cachés et la fausse extension ont été observés chez ExtendThemes. Rien ne confirme encore que l'attaque agisse de la même façon chez Popup Maker.
+
+## L'avis de Benjamin
+
+Franchement, pas de panique générale : cette alerte ne concerne que les sites qui utilisent Popup Maker. Mais si c'est votre cas, ou si vous ne savez pas, je n'attendrais pas. Le réflexe habituel, se connecter et cliquer sur « mettre à jour », est justement celui que Wordfence déconseille. Faites vérifier la version par quelqu'un qui a un accès technique au site, puis faites contrôler les comptes administrateurs et les extensions.
+
+Ce qui me marque surtout, c'est que chez ExtendThemes, des sites à jour ont pu être piratés. Les mises à jour restent indispensables, et il faut en plus surveiller ce qui change sur le site.
+
+Chez Weboua, on peut regarder la version installée par vos accès d'hébergement, sans ouvrir l'administration, puis vérifier vos comptes et vos extensions. Si vous avez un doute, passez par notre page [contact](/contact).
+
+## Sources
+
+- [Blog - Wordfence (Wordfence Research and News)](https://www.wordfence.com/blog)
+- [Hackers Poison WordPress Plugin Notification Feeds to Plant Hidden Admin Accounts](https://thehackernews.com/2026/12/hackers-poison-wordpress-plugin.html)
+- [Hackers Exploit WordPress Plugin Vulnerability to Create Hidden Admin Accounts on Websites](https://cybersecuritynews.com/wordpress-plugin-vulnerability-6)
+- [WordPress à jour, mais compromis : l'angle mort des notifications de plugins](https://ctrlandt.substack.com/p/wordpress-a-jour-mais-compromis-langle)
