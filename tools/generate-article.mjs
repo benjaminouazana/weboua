@@ -184,7 +184,8 @@ Critères, tous obligatoires :
 3. Elle change quelque chose de concret pour un dirigeant d'entreprise français, pas seulement pour des techniciens.
 4. Weboua peut y apporter une vraie réponse (site, référencement, sécurité, automatisation, e-mails).
 5. Pas une rumeur, pas un simple avis, pas un contenu promotionnel.
-6. Quand un article résume un document officiel (documentation, communiqué, texte de loi), ouvre ce document et rapporte ce qu'il dit, lui, avec son adresse. Si tu n'as pas pu l'ouvrir, écris-le dans CE_QU_ON_NE_SAIT_PAS.
+6. Tu dois avoir lu le contenu de la source d'origine, pas seulement son titre ou un résumé fait par un autre site. Si tu n'as pas pu la lire, choisis une autre actualité. L'adresse d'une source est celle de la page précise (l'alerte, le communiqué), jamais la page d'accueil d'un blog ou d'un site.
+7. Quand un article résume un document officiel (documentation, communiqué, texte de loi), ouvre ce document et rapporte ce qu'il dit, lui, avec son adresse. Si tu n'as pas pu l'ouvrir, écris-le dans CE_QU_ON_NE_SAIT_PAS.
 
 Déjà traité récemment, à ne pas refaire :
 ${dejaTraite}
