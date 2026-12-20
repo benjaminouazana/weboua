@@ -1,10 +1,10 @@
 name: Publier un article SEO
 
-# L'agent tourne automatiquement 2x/semaine (mardi et vendredi à 08:00 UTC).
+# L'agent tourne automatiquement 2x/semaine (dimanche et jeudi à 08:17 UTC).
 # Tu peux aussi le déclencher à la main depuis l'onglet "Actions" (Run workflow).
 on:
   schedule:
-    - cron: '0 8 * * 2,5'
+    - cron: '17 8 * * 0,4'
   workflow_dispatch:
 
 permissions:
