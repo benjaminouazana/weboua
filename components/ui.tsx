@@ -17,16 +17,19 @@ export function SectionHeading({
   title,
   intro,
   center = true,
+  as: Titre = 'h2',
 }: {
   eyebrow?: string;
   title: string;
   intro?: string;
   center?: boolean;
+  /** `h1` quand c'est le titre principal de la page (un seul par page). */
+  as?: 'h1' | 'h2';
 }) {
   return (
     <div className={`max-w-2xl ${center ? 'mx-auto text-center' : ''}`}>
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-      <h2 className="mt-4 text-3xl sm:text-4xl">{title}</h2>
+      <Titre className="mt-4 text-3xl sm:text-4xl">{title}</Titre>
       {intro && <p className="mt-4 text-lg leading-relaxed text-muted">{intro}</p>}
     </div>
   );

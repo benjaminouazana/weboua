@@ -25,6 +25,7 @@ export default function BlogIndex() {
     <>
       <section className="container-page py-16">
         <SectionHeading
+          as="h1"
           eyebrow="Le blog Weboua"
           title="Stratégies web, SEO & acquisition B2B"
           intro="Des méthodes éprouvées pour gagner des positions sur Google et transformer votre site en moteur de croissance."

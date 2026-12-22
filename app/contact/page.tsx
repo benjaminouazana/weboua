@@ -14,7 +14,7 @@ export const metadata = buildMetadata({
 
 export default function ContactPage() {
   return (
-    <section className="container-page py-16">
+    <section className="container-page overflow-x-clip py-16">
       <div className="grid items-start gap-14 lg:grid-cols-2">
         <Reveal variant="left">
           <Eyebrow>Contact</Eyebrow>

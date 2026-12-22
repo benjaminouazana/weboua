@@ -107,6 +107,7 @@ export default function OffresPage() {
 
       <section className="container-page py-16">
         <SectionHeading
+          as="h1"
           eyebrow="Nos offres"
           title="Une solution pour chaque ambition"
           intro="Un projet ponctuel ou un partenaire de croissance : choisissez la formule, on s'occupe du reste."

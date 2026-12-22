@@ -10,7 +10,7 @@ export const metadata = buildMetadata({
 
 export default function Confidentialite() {
   return (
-    <LegalLayout title="Politique de confidentialité" updated="22 juin 2026">
+    <LegalLayout title="Politique de confidentialité" updated="22 décembre 2026">
       <p>
         {site.name} accorde une grande importance à la protection de vos données personnelles. Cette politique explique
         quelles données nous collectons, pourquoi et comment vous pouvez exercer vos droits.
@@ -26,6 +26,14 @@ export default function Confidentialite() {
       <p>
         Ces données sont utilisées uniquement pour répondre à votre demande, vous recontacter et, le cas échéant, vous
         fournir un devis ou un audit. Elles ne sont jamais revendues à des tiers.
+      </p>
+
+      <h2>Prospection auprès des professionnels</h2>
+      <p>
+        Il nous arrive d'écrire à une entreprise au sujet de son site internet. Nous utilisons alors le nom, la fonction
+        et l'adresse e-mail professionnelle de la personne concernée, trouvés sur le site de l'entreprise ou dans une
+        base de contacts professionnels. Nous le faisons au titre de notre intérêt légitime à présenter nos services.
+        Pour ne plus recevoir de message, il suffit de répondre « stop » : nous ne vous écrirons plus.
       </p>
 
       <h2>Base légale</h2>
@@ -48,8 +56,8 @@ export default function Confidentialite() {
 
       <h2>Cookies</h2>
       <p>
-        Ce site utilise un minimum de cookies, essentiellement à des fins de mesure d'audience. Vous pouvez configurer
-        votre navigateur pour les refuser.
+        Ce site ne dépose aucun cookie de suivi ni de publicité. C'est pourquoi aucun bandeau ne vous demande votre
+        accord.
       </p>
     </LegalLayout>
   );
