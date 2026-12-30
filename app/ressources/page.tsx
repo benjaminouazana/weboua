@@ -24,8 +24,8 @@ export default function RessourcesPage() {
           <div className="max-w-3xl">
             <SectionHeading as="h1" eyebrow="Ressources" title="Nos livres blancs" />
             <p className="mt-5 text-lg leading-relaxed text-muted">
-              Chaque mois, on partage un guide gratuit pour aider les dirigeants à transformer leur présence en
-              ligne en véritable machine à clients. Des conseils concrets, chiffrés, prêts à appliquer.
+              Des guides gratuits pour aider les dirigeants à tirer parti de leur site : le comprendre, le faire
+              trouver, gagner du temps. Des conseils concrets, prêts à appliquer.
             </p>
           </div>
         </div>

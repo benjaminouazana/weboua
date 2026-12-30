@@ -23,6 +23,30 @@ export type LivreBlanc = {
 export const livresBlancs: LivreBlanc[] = [
 
   {
+    slug: 'barometre-2027-sites-internet-pme',
+    eyebrow: 'Livre blanc gratuit · Baromètre 2027',
+    title: "Baromètre 2027 : l'état des sites internet des PME françaises",
+    subtitle:
+      "Nous avons visité 226 sites de PME, deux fois chacun. Voici ce qui marche, ce qui coince, et comment vérifier le vôtre en dix minutes.",
+    metaTitle: 'Baromètre 2027 — Les sites internet des PME françaises',
+    metaDescription:
+      "226 sites de PME visités fin 2026 : 38 % posent des cookies de suivi avant l'accord du visiteur. Les chiffres, la méthode et le contrôle à faire. PDF gratuit.",
+    keywords: ['baromètre site internet PME', 'étude sites internet PME', 'site internet PME 2027', 'conformité cookies PME', 'audit site internet'],
+    pdf: '/livre-blanc-weboua-barometre-2027-sites-pme.pdf',
+    cover: '/livre-blanc-cover-barometre-2027.jpg',
+    pages: 12,
+    publishedAt: '2027-01',
+    inside: [
+      'Les neuf défauts les plus fréquents, chiffrés',
+      'Pourquoi un bandeau cookies ne suffit pas toujours',
+      'Ce que les PME font déjà bien',
+      'Une vérification simple à faire pour chaque sujet',
+      'Le contrôle de votre site en dix minutes',
+      'La méthode et ses limites, en toute transparence',
+    ],
+  },
+
+  {
     slug: 'machine-a-clients-4-leviers',
     eyebrow: 'Livre blanc gratuit · Génération de leads · 2026',
     title: 'Les 4 leviers machine à clients',
@@ -128,7 +152,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-automatisation-entreprise-tourne-sans-vous.pdf',
     cover: '/livre-blanc-cover-automatisation-entreprise-tourne-sans-vous.jpg',
     pages: 4,
-    publishedAt: '2027-06',
+    publishedAt: '2026-12',
     inside: [
       'Les 5 signes que vous perdez du temps sur des tâches automatisables',
       'Le coût réel des tâches manuelles dans une entreprise',
@@ -150,7 +174,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-automatisation-relances-devis-factures.pdf',
     cover: '/livre-blanc-cover-automatisation-relances-devis-factures.jpg',
     pages: 4,
-    publishedAt: '2027-05',
+    publishedAt: '2026-12',
     inside: [
       'Ce que les oublis de relance vous coûtent vraiment',
       "Les 5 signes d'un suivi commercial qui fuit",
@@ -172,7 +196,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-automatisation-agent-ia-entreprise.pdf',
     cover: '/livre-blanc-cover-automatisation-agent-ia-entreprise.jpg',
     pages: 4,
-    publishedAt: '2027-04',
+    publishedAt: '2026-12',
     inside: [
       "Ce qu'est (et n'est pas) un agent IA",
       'Là où un agent IA vous fait gagner du temps',
@@ -194,7 +218,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-automatisation-rdv-service-client.pdf',
     cover: '/livre-blanc-cover-automatisation-rdv-service-client.jpg',
     pages: 4,
-    publishedAt: '2027-03',
+    publishedAt: '2026-12',
     inside: [
       'Ce que la lenteur de réponse vous coûte en ventes',
       'Les 5 signes que des prospects vous filent entre les doigts',
@@ -348,7 +372,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-cold-email-anti-spam.pdf',
     cover: '/livre-blanc-cover-cold-email.jpg',
     pages: 4,
-    publishedAt: '2027-01',
+    publishedAt: '2026-12',
     inside: [
       'Pourquoi vos emails tombent en spam',
       'Les 6 erreurs qui grillent votre domaine',
@@ -370,7 +394,7 @@ export const livresBlancs: LivreBlanc[] = [
     pdf: '/livre-blanc-weboua-hebergement-securite.pdf',
     cover: '/livre-blanc-cover-hebergement.jpg',
     pages: 4,
-    publishedAt: '2027-02',
+    publishedAt: '2026-12',
     inside: [
       'Pourquoi un site en ligne reste fragile',
       'Les 6 signes que votre site est exposé',
