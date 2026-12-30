@@ -9,8 +9,9 @@
  * 3. Rédige l'article : l'agence raconte, Benjamin donne son avis et une solution.
  * 4. Écrit content/blog/<slug>.mdx et content/linkedin/<slug>.md.
  *
- * Sans actualité solide ou sans source vérifiée, il ne publie RIEN ce jour-là
- * (et prévient par e-mail). Une erreur technique fait échouer le job.
+ * S'il ne trouve rien, il cherche une seconde fois avec des critères élargis (10 jours,
+ * et un sujet déjà traité s'il y a du nouveau). Toujours sans actualité solide ou sans
+ * source vérifiée, il ne publie RIEN ce jour-là (et dit par e-mail ce qu'il a écarté). Une erreur technique fait échouer le job.
  *
  * Lancé par GitHub Actions 2x/semaine. Variables d'environnement :
  *   ANTHROPIC_API_KEY  (obligatoire) — clé API Claude
@@ -32,8 +33,11 @@ const LINKEDIN_DIR = path.join(ROOT, 'content', 'linkedin');
 const MODEL = process.env.ARTICLE_MODEL || 'claude-opus-5-5';
 // Si le modèle décline une demande, l'API la rejoue sur son modèle de repli.
 const BETAS = ['server-side-fallback-2026-07-01'];
-const AGE_MAX_JOURS = 10;
-const RECHERCHES_MAX = 8;
+// Deux passages : le second n'a lieu que si le premier n'a rien donné.
+const PASSAGES = [
+  { nom: 'normal', ageMax: 7, recherches: 8, suites: false },
+  { nom: 'élargi', ageMax: 10, recherches: 12, suites: true },
+];
 
 const INTERNAL_LINKS = {
   '/audit-seo-performance': 'audit SEO gratuit',
@@ -50,7 +54,13 @@ const CATEGORIES = ['Actu SEO', 'Actu IA', 'Actu sécurité', 'Actu réglementat
 const SOURCE_OFFICIELLE = /(\.gouv\.fr|(^|\.)cnil\.fr|(^|\.)europa\.eu|(^|\.)service-public\.fr)$/i;
 
 /** Arrêt sans publication : ce n'est pas une panne, juste « pas d'article aujourd'hui ». */
-export class PasDArticle extends Error {}
+export class PasDArticle extends Error {
+  /** @param {string} message @param {string[]} [pistes] les actualités envisagées puis écartées */
+  constructor(message, pistes = []) {
+    super(message);
+    this.pistes = pistes;
+  }
+}
 
 function todayISO(now = new Date()) {
   return now.toISOString().slice(0, 10);
@@ -162,7 +172,7 @@ export function pagesTrouvees(reponses) {
   return pages;
 }
 
-function promptRecherche({ aujourdhui, recents }) {
+function promptRecherche({ aujourdhui, recents, passage }) {
   const dejaTraite = recents.length
     ? recents.map((a) => `- ${a.date} · ${a.category} · ${a.title}${a.sources.length ? ` (${a.sources[0]})` : ''}`).join('\n')
     : '- (aucun)';
@@ -178,8 +188,14 @@ Familles suivies :
 - sécurité et pannes (failles WordPress ou d'extensions, piratages, pannes d'hébergeurs ou de services)
 - règles et réseaux sociaux (nouvelles obligations en France ou en Europe, changements de LinkedIn, Meta, etc.)
 
+Pages à consulter en priorité, elles publient souvent :
+- le tableau de bord de Google Search (status.search.google.com) et le blog Google Search Central
+- le blog de Wordfence et les actualités de WordPress.org
+- cnil.fr, cybermalveillance.gouv.fr, economie.gouv.fr, impots.gouv.fr
+- les blogs officiels de LinkedIn, Meta, OpenAI, Anthropic et Google
+
 Critères, tous obligatoires :
-1. Publiée ou annoncée il y a moins de 7 jours (${AGE_MAX_JOURS} au grand maximum). Vérifie la date sur la source.
+1. Publiée ou annoncée il y a ${passage.ageMax} jours au maximum. Vérifie la date sur la source.
 2. Confirmée par au moins une source fiable que tu as réellement ouverte dans tes résultats, de préférence la source d'origine (blog officiel, communiqué, autorité publique, éditeur du logiciel). Pour une règle ou une obligation, une source officielle (gouv.fr, cnil.fr, europa.eu) est indispensable.
 3. Elle change quelque chose de concret pour un dirigeant d'entreprise français, pas seulement pour des techniciens.
 4. Weboua peut y apporter une vraie réponse (site, référencement, sécurité, automatisation, e-mails).
@@ -187,11 +203,19 @@ Critères, tous obligatoires :
 6. Tu dois avoir lu le contenu de la source d'origine, pas seulement son titre ou un résumé fait par un autre site. Si tu n'as pas pu la lire, choisis une autre actualité. L'adresse d'une source est celle de la page précise (l'alerte, le communiqué), jamais la page d'accueil d'un blog ou d'un site.
 7. Quand un article résume un document officiel (documentation, communiqué, texte de loi), ouvre ce document et rapporte ce qu'il dit, lui, avec son adresse. Si tu n'as pas pu l'ouvrir, écris-le dans CE_QU_ON_NE_SAIT_PAS.
 
-Déjà traité récemment, à ne pas refaire :
+${passage.suites
+    ? `Déjà traité récemment :
 ${dejaTraite}
+Tu peux revenir sur un de ces sujets, mais seulement si un fait NOUVEAU a été publié depuis la date de l'article. Dans ce cas, ACTU et DATE portent sur ce fait nouveau, pas sur l'ancien.
+Une première recherche n'a rien donné : sois plus large dans les sujets. Une nouveauté modeste mais utile et bien sourcée convient. Ne sois pas plus souple sur les sources.`
+    : `Déjà traité récemment, à ne pas refaire :
+${dejaTraite}`}
 Les derniers articles portaient sur : ${famillesRecentes}. À intérêt égal, choisis une autre famille.
 
-Si aucune actualité ne remplit tous les critères, réponds uniquement : AUCUNE_ACTU
+Si aucune actualité ne remplit tous les critères, réponds uniquement sous cette forme :
+AUCUNE_ACTU
+PISTES_ECARTEES:
+- une actualité envisagée | sa date | le critère qui a manqué (cinq lignes au maximum)
 
 Sinon, réponds exactement sous cette forme, sans rien ajouter :
 ACTU: une phrase qui dit ce qui s'est passé
@@ -210,9 +234,9 @@ N'écris que des faits lus dans tes résultats de recherche. N'invente aucune ad
 /**
  * Étape 1 — la veille. Renvoie le dossier d'actualité et les pages vues par la recherche.
  * @param {Anthropic} client
- * @param {{ aujourdhui: string, recents: ReturnType<typeof articlesRecents> }} contexte
+ * @param {{ aujourdhui: string, recents: ReturnType<typeof articlesRecents>, passage?: typeof PASSAGES[number] }} contexte
  */
-export async function chercherActu(client, { aujourdhui, recents }) {
+export async function chercherActu(client, { aujourdhui, recents, passage = PASSAGES[0] }) {
   const reponses = await tourComplet(client, {
     model: MODEL,
     max_tokens: 32000,
@@ -223,11 +247,11 @@ export async function chercherActu(client, { aujourdhui, recents }) {
       {
         type: 'web_search_20260318',
         name: 'web_search',
-        max_uses: RECHERCHES_MAX,
+        max_uses: passage.recherches,
         user_location: { type: 'approximate', country: 'FR', timezone: 'Europe/Paris' },
       },
     ],
-    messages: [{ role: 'user', content: promptRecherche({ aujourdhui, recents }) }],
+    messages: [{ role: 'user', content: promptRecherche({ aujourdhui, recents, passage }) }],
   });
   return { dossier: texteDe(reponses), pages: pagesTrouvees(reponses) };
 }
@@ -280,6 +304,57 @@ export async function verifierSources(dossier, pages, fetchImpl = fetch) {
 export function dateDuDossier(dossier) {
   const m = dossier.match(/^DATE:\s*(\d{4}-\d{2}-\d{2})/m);
   return m ? m[1] : null;
+}
+
+/** Les actualités que la veille a envisagées puis écartées, une par ligne. */
+export function pistesEcartees(dossier) {
+  const bloc = String(dossier).split(/^PISTES_ECARTEES:\s*$/m)[1] ?? '';
+  return bloc
+    .split('\n')
+    .map((l) => l.replace(/^\s*-\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
+/**
+ * L'actualité a-t-elle déjà été traitée ? Oui si toutes ses sources ont déjà servi.
+ * Avec `suites`, un fait daté d'après le dernier article qui utilisait ces sources est
+ * accepté : une même page officielle (tableau de bord Google…) est complétée au fil du temps.
+ */
+export function dejaTraitee(sources, recents, date, suites) {
+  const vues = new Map();
+  for (const a of recents) {
+    for (const s of a.sources) {
+      const n = normaliserUrl(s);
+      if (n && (vues.get(n) ?? '') < a.date) vues.set(n, a.date);
+    }
+  }
+  if (!sources.every((s) => vues.has(s.url))) return false;
+  const dernier = sources.map((s) => vues.get(s.url)).sort().at(-1);
+  return !(suites && date > dernier);
+}
+
+/** Un passage de veille complet : recherche, date, sources. Lève PasDArticle s'il ne donne rien. */
+async function veiller({ client, fetchImpl, aujourdhui, recents, passage }) {
+  console.log(`🔎 Passage ${passage.nom} (${passage.ageMax} jours, ${passage.recherches} recherches)`);
+  const { dossier, pages } = await chercherActu(client, { aujourdhui, recents, passage });
+  if (!dossier || /AUCUNE_ACTU/.test(dossier)) {
+    throw new PasDArticle('aucune actualité assez solide trouvée', pistesEcartees(dossier));
+  }
+  const actu = dossier.match(/^ACTU:\s*(.+)$/m)?.[1] ?? '(sans titre)';
+  const refuser = (raison) => new PasDArticle(raison, [actu]);
+
+  const date = dateDuDossier(dossier);
+  if (!date) throw refuser("la veille n'a pas daté l'actualité");
+  const age = Math.round((Date.parse(aujourdhui) - Date.parse(date)) / 86400000);
+  if (!(age >= 0 && age <= passage.ageMax)) throw refuser(`actualité trop ancienne ou mal datée (${date})`);
+
+  console.log(`📰 ${actu} — ${date}`);
+  console.log('🔗 Vérification des sources');
+  const sources = await verifierSources(dossier, pages, fetchImpl);
+  if (!sources.length) throw refuser('aucune source vérifiable');
+  if (dejaTraitee(sources, recents, date, passage.suites)) throw refuser('actualité déjà traitée');
+  return { dossier, sources };
 }
 
 function schemaArticle(sources) {
@@ -506,12 +581,16 @@ async function emailLinkedInPost({ title, slug, linkedin }) {
   });
 }
 
-async function emailPasDArticle(raison) {
+async function emailPasDArticle(raison, pistes = []) {
+  const liste = pistes.length
+    ? `<p>Ce qu'il a regardé et écarté :</p><ul>${pistes.map((p) => `<li>${escHtml(p)}</li>`).join('')}</ul>`
+    : '';
   await envoyerEmail({
     subject: "Pas d'article aujourd'hui — Weboua",
     html: `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto">
     <p>Le robot n'a rien publié aujourd'hui : <strong>${escHtml(raison)}</strong>.</p>
-    <p style="color:#5B6B66">C'est voulu : il ne publie que s'il trouve une actualité récente avec des sources vérifiées. Il réessaiera au prochain passage.</p></div>`,
+    ${liste}
+    <p style="color:#5B6B66">C'est voulu : il ne publie que s'il trouve une actualité récente avec des sources vérifiées. Il a cherché deux fois, la seconde plus largement. Il réessaiera au prochain passage.</p></div>`,
   });
 }
 
@@ -521,20 +600,24 @@ export async function produire({ client, fetchImpl = fetch, now = new Date(), bl
   const recents = articlesRecents(blogDir);
 
   console.log(`🔎 Veille du ${aujourdhui} (modèle ${MODEL})`);
-  const { dossier, pages } = await chercherActu(client, { aujourdhui, recents });
-  if (!dossier || /AUCUNE_ACTU/.test(dossier)) throw new PasDArticle('aucune actualité assez solide trouvée');
-
-  const date = dateDuDossier(dossier);
-  if (!date) throw new PasDArticle("la veille n'a pas daté l'actualité");
-  const age = Math.round((Date.parse(aujourdhui) - Date.parse(date)) / 86400000);
-  if (!(age >= 0 && age <= AGE_MAX_JOURS)) throw new PasDArticle(`actualité trop ancienne ou mal datée (${date})`);
-
-  console.log(`📰 ${dossier.match(/^ACTU:\s*(.+)$/m)?.[1] ?? '(sans titre)'} — ${date}`);
-  console.log('🔗 Vérification des sources');
-  const sources = await verifierSources(dossier, pages, fetchImpl);
-  if (!sources.length) throw new PasDArticle('aucune source vérifiable');
-  const dejaVues = new Set(recents.flatMap((a) => a.sources.map(normaliserUrl)));
-  if (sources.every((s) => dejaVues.has(s.url))) throw new PasDArticle('actualité déjà traitée');
+  let trouvee = null;
+  const echecs = [];
+  for (const passage of PASSAGES) {
+    try {
+      trouvee = await veiller({ client, fetchImpl, aujourdhui, recents, passage });
+      break;
+    } catch (e) {
+      if (!(e instanceof PasDArticle)) throw e;
+      console.log(`   rien au passage ${passage.nom} : ${e.message}`);
+      for (const piste of e.pistes) console.log(`   · ${piste}`);
+      echecs.push(e);
+    }
+  }
+  if (!trouvee) {
+    const raisons = [...new Set(echecs.map((e) => e.message))].join(', puis ');
+    throw new PasDArticle(raisons, [...new Set(echecs.flatMap((e) => e.pistes))]);
+  }
+  const { dossier, sources } = trouvee;
 
   console.log('✍️  Rédaction');
   const article = await redigerArticle(client, { aujourdhui, dossier, sources });
@@ -569,7 +652,7 @@ async function main() {
   } catch (e) {
     if (e instanceof PasDArticle) {
       console.log(`⏸️  Pas d'article aujourd'hui : ${e.message}.`);
-      await emailPasDArticle(e.message);
+      await emailPasDArticle(e.message, e.pistes);
       return;
     }
     if (e instanceof Anthropic.AuthenticationError) console.error('❌ Clé API Claude refusée.');
